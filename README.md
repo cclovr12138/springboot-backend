@@ -16,18 +16,25 @@ Spring Boot + JDK 21 + OAuth2 JWT Backend
 - Spring Security
 - Spring Data JPA
 - MySQL
-- JWT (jjwt)
+- JWT (jjwt 0.12.5)
 - Lombok
+- Maven
 
 ## 快速开始
 
-### 1. 创建数据库
+### 1. 确保 Maven 已安装
+
+```bash
+mvn --version
+```
+
+### 2. 创建数据库
 
 ```sql
 CREATE DATABASE admin_db;
 ```
 
-### 2. 配置数据库连接
+### 3. 配置数据库连接
 
 编辑 `src/main/resources/application.yml`：
 
@@ -39,18 +46,32 @@ spring:
     password: your_password
 ```
 
-### 3. 运行项目
+### 4. 运行项目
 
 ```bash
-./gradlew bootRun
+mvn spring-boot:run
 ```
 
-或者用 IDE 直接运行 `SpringbootBackendApplication.java`
+或者编译后运行：
 
-### 4. 验证服务
+```bash
+mvn clean package
+java -jar target/springboot-backend-0.0.1-SNAPSHOT.jar
+```
+
+### 5. 验证服务
 
 ```bash
 curl http://localhost:8080/api/public/health
+```
+
+## Maven 命令
+
+```bash
+mvn clean compile     # 编译
+mvn clean package     # 打包
+mvn spring-boot:run    # 运行
+mvn clean test        # 测试
 ```
 
 ## API 接口
@@ -80,13 +101,13 @@ curl http://localhost:8080/api/public/health
 ```
 src/main/java/com/example/backend/
 ├── config/          # 配置类
-├── controller/       # REST API 控制器
+├── controller/      # REST API 控制器
 ├── dto/             # 数据传输对象
 ├── entity/          # JPA 实体
 ├── exception/       # 异常处理
 ├── repository/      # 数据访问层
-├── security/       # JWT 安全组件
-└── service/         # 业务逻辑层
+├── security/        # JWT 安全组件
+└── service/        # 业务逻辑层
 ```
 
 ## 数据库表结构
