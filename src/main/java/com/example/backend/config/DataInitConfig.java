@@ -1,27 +1,35 @@
 package com.example.backend.config;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.example.backend.entity.Permission;
 import com.example.backend.entity.Role;
+import com.example.backend.entity.RolePermission;
 import com.example.backend.entity.User;
-import com.example.backend.repository.PermissionRepository;
-import com.example.backend.repository.RoleRepository;
-import com.example.backend.repository.UserRepository;
+import com.example.backend.entity.UserRole;
+import com.example.backend.mapper.PermissionMapper;
+import com.example.backend.mapper.RoleMapper;
+import com.example.backend.mapper.RolePermissionMapper;
+import com.example.backend.mapper.UserMapper;
+import com.example.backend.mapper.UserRoleMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-import java.util.Set;
+import java.time.LocalDateTime;
+import java.util.List;
 
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class DataInitConfig implements CommandLineRunner {
 
-    private final UserRepository userRepository;
-    private final RoleRepository roleRepository;
-    private final PermissionRepository permissionRepository;
+    private final UserMapper userMapper;
+    private final RoleMapper roleMapper;
+    private final PermissionMapper permissionMapper;
+    private final UserRoleMapper userRoleMapper;
+    private final RolePermissionMapper rolePermissionMapper;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -32,48 +40,89 @@ public class DataInitConfig implements CommandLineRunner {
     }
 
     private void initPermissions() {
-        if (permissionRepository.count() == 0) {
-            Permission userRead = new Permission(null, "查看用户", "user:read", null);
-            Permission userWrite = new Permission(null, "管理用户", "user:write", null);
-            Permission roleRead = new Permission(null, "查看角色", "role:read", null);
-            Permission roleWrite = new Permission(null, "管理角色", "role:write", null);
-            Permission dashboard = new Permission(null, "仪表盘", "dashboard:read", null);
-            
-            permissionRepository.saveAll(Set.of(userRead, userWrite, roleRead, roleWrite, dashboard));
+        if (permissionMapper.selectCount(null) == 0) {
+            Permission userRead = new Permission();
+            userRead.setPermissionName("查看用户");
+            userRead.setPermissionKey("user:read");
+            permissionMapper.insert(userRead);
+
+            Permission userWrite = new Permission();
+            userWrite.setPermissionName("管理用户");
+            userWrite.setPermissionKey("user:write");
+            permissionMapper.insert(userWrite);
+
+            Permission roleRead = new Permission();
+            roleRead.setPermissionName("查看角色");
+            roleRead.setPermissionKey("role:read");
+            permissionMapper.insert(roleRead);
+
+            Permission roleWrite = new Permission();
+            roleWrite.setPermissionName("管理角色");
+            roleWrite.setPermissionKey("role:write");
+            permissionMapper.insert(roleWrite);
+
+            Permission dashboard = new Permission();
+            dashboard.setPermissionName("仪表盘");
+            dashboard.setPermissionKey("dashboard:read");
+            permissionMapper.insert(dashboard);
+
             log.info("权限初始化完成");
         }
     }
 
     private void initRoles() {
-        if (roleRepository.count() == 0) {
-            var permissions = permissionRepository.findAll();
+        if (roleMapper.selectCount(null) == 0) {
+            List<Permission> allPermissions = permissionMapper.selectList(null);
             
-            Role admin = new Role(null, "管理员", "ADMIN", "系统管理员");
-            admin.setPermissions(Set.copyOf(permissions));
+            Role admin = new Role();
+            admin.setRoleName("管理员");
+            admin.setRoleKey("ADMIN");
+            admin.setDescription("系统管理员");
+            roleMapper.insert(admin);
+
+            for (Permission p : allPermissions) {
+                RolePermission rp = new RolePermission();
+                rp.setRoleId(admin.getId());
+                rp.setPermissionId(p.getId());
+                rolePermissionMapper.insert(rp);
+            }
             
-            Role user = new Role(null, "普通用户", "USER", "普通用户");
-            user.setPermissions(Set.of(
-                permissions.stream().filter(p -> p.getPermissionKey().equals("user:read")).findFirst().orElseThrow(),
-                permissions.stream().filter(p -> p.getPermissionKey().equals("dashboard:read")).findFirst().orElseThrow()
-            ));
+            Role userRole = new Role();
+            userRole.setRoleName("普通用户");
+            userRole.setRoleKey("USER");
+            userRole.setDescription("普通用户");
+            roleMapper.insert(userRole);
             
-            roleRepository.saveAll(Set.of(admin, user));
+            for (Permission p : allPermissions) {
+                if ("user:read".equals(p.getPermissionKey()) || "dashboard:read".equals(p.getPermissionKey())) {
+                    RolePermission rp = new RolePermission();
+                    rp.setRoleId(userRole.getId());
+                    rp.setPermissionId(p.getId());
+                    rolePermissionMapper.insert(rp);
+                }
+            }
+            
             log.info("角色初始化完成");
         }
     }
 
     private void initAdminUser() {
-        if (userRepository.count() == 0) {
-            Role adminRole = roleRepository.findByRoleKey("ADMIN").orElseThrow();
+        if (userMapper.selectCount(null) == 0) {
+            Role adminRole = roleMapper.selectList(new LambdaQueryWrapper<Role>().eq(Role::getRoleKey, "ADMIN")).stream().findFirst().orElseThrow();
             
             User admin = new User();
             admin.setUsername("admin");
             admin.setPassword(passwordEncoder.encode("admin123"));
             admin.setEmail("admin@example.com");
             admin.setEnabled(true);
-            admin.setRoles(Set.of(adminRole));
+            admin.setCreateTime(LocalDateTime.now());
+            userMapper.insert(admin);
+
+            UserRole ur = new UserRole();
+            ur.setUserId(admin.getId());
+            ur.setRoleId(adminRole.getId());
+            userRoleMapper.insert(ur);
             
-            userRepository.save(admin);
             log.info("默认管理员账号创建完成: admin / admin123");
         }
     }

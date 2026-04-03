@@ -4,7 +4,7 @@ import com.example.backend.dto.LoginRequest;
 import com.example.backend.dto.LoginResponse;
 import com.example.backend.entity.User;
 import com.example.backend.exception.AuthException;
-import com.example.backend.repository.UserRepository;
+import com.example.backend.mapper.UserMapper;
 import com.example.backend.security.CustomUserDetails;
 import com.example.backend.security.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +22,7 @@ public class AuthService {
 
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider tokenProvider;
-    private final UserRepository userRepository;
+    private final UserService userService;
 
     public LoginResponse login(LoginRequest request) {
         try {
@@ -62,8 +62,10 @@ public class AuthService {
         }
         
         String username = tokenProvider.getUsernameFromToken(refreshToken);
-        User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new AuthException("用户不存在"));
+        User user = userService.getUserByUsername(username);
+        if (user == null) {
+            throw new AuthException("用户不存在");
+        }
         
         if (!user.getEnabled()) {
             throw new AuthException("用户已被禁用");
